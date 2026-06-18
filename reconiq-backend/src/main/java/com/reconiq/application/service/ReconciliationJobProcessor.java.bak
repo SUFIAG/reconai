@@ -1,0 +1,312 @@
+package com.reconiq.application.service;
+
+import com.reconiq.domain.model.reconciliation.ReconciliationJob;
+import com.reconiq.domain.model.transaction.TransactionRecord;
+import com.reconiq.domain.repository.ReconciliationJobRepository;
+import com.reconiq.domain.repository.TransactionRepository;
+import com.reconiq.domain.valueobject.MatchResult;
+import com.reconiq.domain.valueobject.MatchingConfiguration;
+import com.reconiq.matching.engine.TransactionMatchingEngine;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.stream.Collectors;
+
+/**
+ * Service for processing reconciliation jobs asynchronously
+ * Integrates the matching engine with job execution
+ */
+@Service
+@Slf4j
+public class ReconciliationJobProcessor {
+
+    private final ReconciliationJobRepository jobRepository;
+    private final TransactionRepository transactionRepository;
+    private final TransactionMatchingEngine matchingEngine;
+
+    public ReconciliationJobProcessor(ReconciliationJobRepository jobRepository,
+                                     TransactionRepository transactionRepository,
+                                     TransactionMatchingEngine matchingEngine) {
+        this.jobRepository = jobRepository;
+        this.transactionRepository = transactionRepository;
+        this.matchingEngine = matchingEngine;
+    }
+
+    /**
+     * Process a reconciliation job asynchronously
+     * This method runs in a separate thread
+     */
+    @Async("reconiqTaskExecutor")
+    @Transactional
+    public void processJobAsync(Long jobId) {
+        log.info("Starting async processing of job: {}", jobId);
+
+        try {
+            processJob(jobId);
+        } catch (Exception e) {
+            log.error("Error processing job {}: {}", jobId, e.getMessage(), e);
+            failJob(jobId, e.getMessage());
+        }
+    }
+
+    /**
+     * Process a reconciliation job synchronously
+     * Main reconciliation logic
+     */
+    @Transactional
+    public void processJob(Long jobId) {
+        ReconciliationJob job = jobRepository.findById(jobId)
+            .orElseThrow(() -> new RuntimeException("Job not found: " + jobId));
+
+        log.info("Processing job {}: {}", job.getId(), job.getName());
+
+        try {
+            // Update job status
+            job.setStatus("PROCESSING");
+            job.setStartedAt(LocalDateTime.now());
+            job.setProgress(0);
+            jobRepository.save(job);
+
+            // Step 1: Load transactions (10%)
+            updateProgress(job, 10, "Loading transactions...");
+            List<TransactionRecord> sourceTransactions = loadSourceTransactions(job);
+            List<TransactionRecord> targetTransactions = loadTargetTransactions(job);
+
+            log.info("Loaded {} source and {} target transactions",
+                sourceTransactions.size(), targetTransactions.size());
+
+            // Step 2: Run matching engine (20-70%)
+            updateProgress(job, 20, "Running matching engine...");
+            MatchingConfiguration config = getMatchingConfiguration(job);
+            Map<Long, List<MatchResult>> matchResults = matchingEngine.findMatchesBatch(
+                sourceTransactions, targetTransactions, config);
+
+            // Step 3: Save match results (70-85%)
+            updateProgress(job, 70, "Saving match results...");
+            int matchedCount = saveMatchResults(matchResults, job);
+
+            // Step 4: Generate exceptions for unmatched (85-95%)
+            updateProgress(job, 85, "Generating exceptions...");
+            int exceptionsCount = generateExceptions(sourceTransactions, targetTransactions, matchResults, job);
+
+            // Step 5: Update job statistics (95-100%)
+            updateProgress(job, 95, "Finalizing...");
+            updateJobStatistics(job, sourceTransactions.size(), targetTransactions.size(),
+                matchedCount, exceptionsCount);
+
+            // Complete job
+            job.setStatus("COMPLETED");
+            job.setCompletedAt(LocalDateTime.now());
+            job.setProgress(100);
+            jobRepository.save(job);
+
+            log.info("Job {} completed successfully. Matched: {}, Exceptions: {}",
+                jobId, matchedCount, exceptionsCount);
+
+        } catch (Exception e) {
+            log.error("Job {} failed: {}", jobId, e.getMessage(), e);
+            failJob(jobId, e.getMessage());
+            throw e;
+        }
+    }
+
+    /**
+     * Load source transactions for the job
+     */
+    private List<TransactionRecord> loadSourceTransactions(ReconciliationJob job) {
+        String sourceSystem = job.getSourceSystem();
+        Long orgId = job.getOrganizationId();
+
+        // Load unmatched transactions from source system
+        return transactionRepository.findByOrganizationIdAndSourceSystemAndMatchedTransactionIdIsNull(
+            orgId, sourceSystem);
+    }
+
+    /**
+     * Load target transactions for the job
+     */
+    private List<TransactionRecord> loadTargetTransactions(ReconciliationJob job) {
+        String targetSystem = job.getTargetSystem();
+        if (targetSystem == null || targetSystem.isEmpty()) {
+            // Load from all other systems except source
+            return transactionRepository.findByOrganizationIdAndSourceSystemNotAndMatchedTransactionIdIsNull(
+                job.getOrganizationId(), job.getSourceSystem());
+        }
+
+        Long orgId = job.getOrganizationId();
+        return transactionRepository.findByOrganizationIdAndSourceSystemAndMatchedTransactionIdIsNull(
+            orgId, targetSystem);
+    }
+
+    /**
+     * Get matching configuration for the job
+     * Can be customized per job or use default
+     */
+    private MatchingConfiguration getMatchingConfiguration(ReconciliationJob job) {
+        // TODO: Load from job configuration when implemented
+        // For now, use fuzzy match configuration
+        return MatchingConfiguration.fuzzyMatch();
+    }
+
+    /**
+     * Save match results to database
+     */
+    private int saveMatchResults(Map<Long, List<MatchResult>> matchResults, ReconciliationJob job) {
+        int matchedCount = 0;
+        int totalMatches = matchResults.size();
+        int processedMatches = 0;
+
+        for (Map.Entry<Long, List<MatchResult>> entry : matchResults.entrySet()) {
+            Long sourceId = entry.getKey();
+            List<MatchResult> matches = entry.getValue();
+
+            if (matches.isEmpty()) {
+                continue;
+            }
+
+            // Resolve conflicts and get best match
+            MatchResult bestMatch = matchingEngine.resolveConflicts(matches);
+            if (bestMatch == null) {
+                continue;
+            }
+
+            // Save match if confidence is high enough
+            if (bestMatch.getConfidence() >= getMatchingConfiguration(job).getMinimumConfidence()) {
+                saveMatch(sourceId, bestMatch);
+                matchedCount++;
+            }
+
+            // Update progress
+            processedMatches++;
+            if (processedMatches % 10 == 0) {
+                int progress = 20 + (int) ((processedMatches / (double) totalMatches) * 50);
+                updateProgress(job, progress, String.format("Matching... %d/%d", processedMatches, totalMatches));
+            }
+        }
+
+        return matchedCount;
+    }
+
+    /**
+     * Save a match between two transactions
+     */
+    private void saveMatch(Long sourceId, MatchResult matchResult) {
+        TransactionRecord source = transactionRepository.findById(sourceId).orElse(null);
+        TransactionRecord target = transactionRepository.findById(matchResult.getTargetTransactionId()).orElse(null);
+
+        if (source == null || target == null) {
+            log.warn("Cannot save match: TransactionRecord not found");
+            return;
+        }
+
+        // Update both transactions
+        source.setMatchedTransactionId(target.getId());
+        source.setMatchConfidence(matchResult.getConfidence());
+        source.setStatus("MATCHED");
+
+        target.setMatchedTransactionId(source.getId());
+        target.setMatchConfidence(matchResult.getConfidence());
+        target.setStatus("MATCHED");
+
+        transactionRepository.save(source);
+        transactionRepository.save(target);
+
+        log.debug("Saved match: {} <-> {} (confidence: {}%)",
+            sourceId, matchResult.getTargetTransactionId(), matchResult.getConfidence());
+    }
+
+    /**
+     * Generate exceptions for unmatched transactions
+     */
+    private int generateExceptions(List<TransactionRecord> sourceTransactions,
+                                   List<TransactionRecord> targetTransactions,
+                                   Map<Long, List<MatchResult>> matchResults,
+                                   ReconciliationJob job) {
+
+        int exceptionsCount = 0;
+
+        // Find unmatched source transactions
+        Set<Long> matchedSourceIds = matchResults.keySet();
+        List<TransactionRecord> unmatchedSource = sourceTransactions.stream()
+            .filter(t -> !matchedSourceIds.contains(t.getId()))
+            .collect(Collectors.toList());
+
+        // Find unmatched target transactions
+        Set<Long> matchedTargetIds = matchResults.values().stream()
+            .flatMap(List::stream)
+            .map(MatchResult::getTargetTransactionId)
+            .collect(Collectors.toSet());
+
+        List<TransactionRecord> unmatchedTarget = targetTransactions.stream()
+            .filter(t -> !matchedTargetIds.contains(t.getId()))
+            .collect(Collectors.toList());
+
+        // Mark as unmatched
+        for (TransactionRecord t : unmatchedSource) {
+            t.setStatus("UNMATCHED");
+            transactionRepository.save(t);
+            exceptionsCount++;
+        }
+
+        for (TransactionRecord t : unmatchedTarget) {
+            t.setStatus("UNMATCHED");
+            transactionRepository.save(t);
+            exceptionsCount++;
+        }
+
+        log.info("Generated {} exceptions ({} source, {} target unmatched)",
+            exceptionsCount, unmatchedSource.size(), unmatchedTarget.size());
+
+        // TODO: Create exception entities when exception table is used
+
+        return exceptionsCount;
+    }
+
+    /**
+     * Update job statistics
+     */
+    private void updateJobStatistics(ReconciliationJob job, int sourceCount, int targetCount,
+                                     int matchedCount, int exceptionsCount) {
+        int totalTransactions = sourceCount + targetCount;
+        int unmatchedCount = totalTransactions - (matchedCount * 2); // Each match affects 2 transactions
+
+        job.setTotalTransactions(totalTransactions);
+        job.setMatchedTransactions(matchedCount * 2); // Count both sides
+        job.setUnmatchedTransactions(unmatchedCount);
+        job.setExceptionsCount(exceptionsCount);
+
+        jobRepository.save(job);
+    }
+
+    /**
+     * Update job progress
+     */
+    private void updateProgress(ReconciliationJob job, int progress, String message) {
+        job.setProgress(progress);
+        // TODO: Add progress message field to job entity when available
+        jobRepository.save(job);
+        log.info("Job {} progress: {}% - {}", job.getId(), progress, message);
+    }
+
+    /**
+     * Mark job as failed
+     */
+    private void failJob(Long jobId, String errorMessage) {
+        ReconciliationJob job = jobRepository.findById(jobId).orElse(null);
+        if (job != null) {
+            job.setStatus("FAILED");
+            job.setErrorMessage(errorMessage);
+            job.setCompletedAt(LocalDateTime.now());
+            jobRepository.save(job);
+        }
+    }
+}
+
+
+
+
+

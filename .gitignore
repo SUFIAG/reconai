@@ -1,0 +1,29 @@
+﻿# Node modules
+node_modules/
+reconiq-frontend/node_modules/
+# Build outputs
+reconiq-frontend/.next/
+reconiq-frontend/out/
+reconiq-backend/target/
+# Environment files
+.env
+.env.local
+.env.production
+*.env
+# IDE
+.idea/
+.vscode/
+*.iml
+# OS files
+.DS_Store
+Thumbs.db
+# Logs
+*.log
+logs/
+reconiq-backend/logs/
+# Database
+*.db
+reconiq-backend/data/
+# Temporary files
+*.tmp
+*.temp
