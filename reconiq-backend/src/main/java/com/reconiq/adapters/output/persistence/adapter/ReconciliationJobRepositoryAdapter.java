@@ -107,6 +107,12 @@ public class ReconciliationJobRepositoryAdapter implements ReconciliationJobRepo
 
     @Override
     @Transactional(readOnly = true)
+    public long countAll() {
+        return jpaRepository.count();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<ReconciliationJob> findRecent(int limit) {
         return jpaRepository.findTopByOrderByStartedAtDesc(org.springframework.data.domain.PageRequest.of(0, limit))
                 .stream()

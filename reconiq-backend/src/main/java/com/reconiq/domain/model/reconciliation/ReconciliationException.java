@@ -166,6 +166,14 @@ public final class ReconciliationException {
         }
     }
 
+    public void addComment(String comment) {
+        if (comment == null || comment.isBlank()) {
+            throw new IllegalArgumentException("Comment cannot be null or empty");
+        }
+        String existing = this.resolutionNotes != null ? this.resolutionNotes : "";
+        this.resolutionNotes = existing.isEmpty() ? comment : existing + "\n" + comment;
+    }
+
     public void attachAIExplanation(AIExplanation explanation) {
         if (explanation == null) {
             throw new IllegalArgumentException("AI explanation cannot be null");

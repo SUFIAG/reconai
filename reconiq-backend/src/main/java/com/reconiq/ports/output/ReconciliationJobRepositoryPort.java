@@ -38,6 +38,8 @@ public interface ReconciliationJobRepositoryPort {
 
     long countByStatus(ReconciliationJobStatus status);
 
+    long countAll();
+
     void deleteById(ReconciliationJobId id);
 
     List<ReconciliationJob> findRecent(int limit);

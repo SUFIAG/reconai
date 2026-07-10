@@ -63,7 +63,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     request.setAttribute("role", role);
 
                     String orgIdStr = jwtTokenProvider.extractOrganizationId(token);
-                    Long organizationId = orgIdStr != null ? Long.parseLong(orgIdStr) : 1L;  // Default to org 1 for MVP
+                    Long organizationId = 1L;  // Default to org 1 for MVP
+
+                    if (orgIdStr != null) {
+                        try {
+                            organizationId = Long.parseLong(orgIdStr);
+                        } catch (NumberFormatException e) {
+                            // If org ID is not numeric (e.g., "org-default-001"), use default
+                            log.debug("Non-numeric organization ID: {}, using default org ID: 1", orgIdStr);
+                            organizationId = 1L;
+                        }
+                    }
+
                     request.setAttribute("organizationId", organizationId);
 
                     // Set organization context for multi-tenant isolation

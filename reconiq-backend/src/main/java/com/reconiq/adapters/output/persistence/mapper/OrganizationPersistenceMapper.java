@@ -31,6 +31,7 @@ public interface OrganizationPersistenceMapper {
                 .updatedAt(domain.getUpdatedAt())
                 .maxUsers(domain.getMaxUsers())
                 .currentUsers(domain.getCurrentUsers())
+                .version(domain.getVersion())
                 .build();
     }
 
@@ -51,7 +52,8 @@ public interface OrganizationPersistenceMapper {
                 entity.getCreatedAt(),
                 entity.getUpdatedAt(),
                 entity.getMaxUsers(),
-                entity.getCurrentUsers()
+                entity.getCurrentUsers(),
+                entity.getVersion()
         );
     }
 

@@ -79,6 +79,14 @@ public class TransactionRepositoryAdapter implements TransactionRepositoryPort {
 
     @Override
     @Transactional(readOnly = true)
+    public Page<TransactionRecord> findAll(Pageable pageable) {
+        log.debug("Finding all transactions with pagination");
+        return jpaRepository.findAll(pageable)
+                .map(mapper::toDomain);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Optional<TransactionRecord> findByIdempotencyKey(IdempotencyKey key) {
         return jpaRepository.findByIdempotencyKey(key.getValue())
                 .map(mapper::toDomain);

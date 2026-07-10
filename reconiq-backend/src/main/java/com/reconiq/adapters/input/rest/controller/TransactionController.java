@@ -67,8 +67,8 @@ public class TransactionController {
         } else if (startDate != null && endDate != null) {
             transactionsPage = transactionRepositoryPort.findByDateRange(startDate, endDate, pageable);
         } else {
-            // Default: get unmatched transactions
-            transactionsPage = transactionRepositoryPort.findUnmatched(pageable);
+            // Return all transactions when no filter is applied
+            transactionsPage = transactionRepositoryPort.findAll(pageable);
         }
 
         Page<TransactionDTO> dtoPage = transactionsPage.map(transactionMapper::toDTO);

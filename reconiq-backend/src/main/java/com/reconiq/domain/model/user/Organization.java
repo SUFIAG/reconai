@@ -25,6 +25,7 @@ public class Organization {
     private final LocalDateTime updatedAt;
     private final Integer maxUsers;
     private final Integer currentUsers;
+    private final Long version;
 
     /**
      * Factory method to create a new organization
@@ -55,6 +56,7 @@ public class Organization {
                 .updatedAt(LocalDateTime.now())
                 .maxUsers(maxUsers != null ? maxUsers : 10)
                 .currentUsers(0)
+                .version(null)
                 .build();
     }
 
@@ -73,7 +75,8 @@ public class Organization {
             LocalDateTime createdAt,
             LocalDateTime updatedAt,
             Integer maxUsers,
-            Integer currentUsers
+            Integer currentUsers,
+            Long version
     ) {
         return Organization.builder()
                 .id(id)
@@ -88,6 +91,7 @@ public class Organization {
                 .updatedAt(updatedAt)
                 .maxUsers(maxUsers)
                 .currentUsers(currentUsers)
+                .version(version)
                 .build();
     }
 
@@ -117,6 +121,7 @@ public class Organization {
                 .updatedAt(LocalDateTime.now())
                 .maxUsers(this.maxUsers)
                 .currentUsers(this.currentUsers)
+                .version(this.version)
                 .build();
     }
 
@@ -143,6 +148,7 @@ public class Organization {
                 .updatedAt(LocalDateTime.now())
                 .maxUsers(this.maxUsers)
                 .currentUsers(this.currentUsers + 1)
+                .version(this.version)
                 .build();
     }
 
@@ -167,6 +173,7 @@ public class Organization {
                 .updatedAt(LocalDateTime.now())
                 .maxUsers(this.maxUsers)
                 .currentUsers(this.currentUsers - 1)
+                .version(this.version)
                 .build();
     }
 
@@ -187,6 +194,7 @@ public class Organization {
                 .updatedAt(LocalDateTime.now())
                 .maxUsers(this.maxUsers)
                 .currentUsers(this.currentUsers)
+                .version(this.version)
                 .build();
     }
 
@@ -207,6 +215,7 @@ public class Organization {
                 .updatedAt(LocalDateTime.now())
                 .maxUsers(this.maxUsers)
                 .currentUsers(this.currentUsers)
+                .version(this.version)
                 .build();
     }
 

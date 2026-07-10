@@ -4,6 +4,7 @@ import com.reconiq.application.dto.ReconciliationJobDTO;
 import com.reconiq.application.mapper.ReconciliationJobMapper;
 import com.reconiq.application.service.ReconciliationJobProcessor;
 import com.reconiq.domain.enums.ReconciliationJobStatus;
+import com.reconiq.domain.exception.ReconciliationJobNotFoundException;
 import com.reconiq.domain.model.reconciliation.ReconciliationJob;
 import com.reconiq.domain.valueobject.ReconciliationJobId;
 import com.reconiq.ports.output.ReconciliationJobRepositoryPort;
@@ -137,12 +138,13 @@ public class ReconciliationJobController {
         log.info("Retrying reconciliation job: {}", id);
 
         // Find the job
-        ReconciliationJob job = jobRepositoryPort.findById(ReconciliationJobId.of(id))
-                .orElseThrow(() -> new RuntimeException("Job not found: " + id));
+        ReconciliationJobId jobId = ReconciliationJobId.of(id);
+        ReconciliationJob job = jobRepositoryPort.findById(jobId)
+                .orElseThrow(() -> new ReconciliationJobNotFoundException(jobId));
 
         // Verify job can be retried
         if (job.getStatus() != ReconciliationJobStatus.FAILED) {
-            throw new RuntimeException("Only failed jobs can be retried");
+            throw new IllegalArgumentException("Only failed jobs can be retried");
         }
 
         // Start async processing

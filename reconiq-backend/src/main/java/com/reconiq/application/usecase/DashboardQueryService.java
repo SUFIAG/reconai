@@ -36,11 +36,12 @@ public class DashboardQueryService implements DashboardQueryUseCase {
 
         long totalTransactions = transactionRepository.countByStatus(TransactionStatus.PENDING)
                 + transactionRepository.countByStatus(TransactionStatus.MATCHED)
-                + transactionRepository.countByStatus(TransactionStatus.UNMATCHED);
+                + transactionRepository.countByStatus(TransactionStatus.UNMATCHED)
+                + transactionRepository.countByStatus(TransactionStatus.EXCEPTION);
 
         long matchedTransactions = transactionRepository.countByStatus(TransactionStatus.MATCHED);
         long unmatchedTransactions = transactionRepository.countByStatus(TransactionStatus.UNMATCHED);
-        long exceptionsCount = exceptionRepository.countAll();
+        long exceptionsCount = transactionRepository.countByStatus(TransactionStatus.EXCEPTION);
 
         double matchRate = totalTransactions > 0
                 ? (double) matchedTransactions / totalTransactions * 100
@@ -156,7 +157,7 @@ public class DashboardQueryService implements DashboardQueryUseCase {
             long totalForDay = transactionRepository.countByStatus(TransactionStatus.MATCHED) / 30; // Approximate
             long matchedForDay = transactionRepository.countByStatus(TransactionStatus.MATCHED) / 30;
             long unmatchedForDay = transactionRepository.countByStatus(TransactionStatus.UNMATCHED) / 30;
-            long exceptionsForDay = exceptionRepository.countAll() / 30;
+            long exceptionsForDay = transactionRepository.countByStatus(TransactionStatus.EXCEPTION) / 30;
 
             trends.add(new DailyTrend(
                 current.format(formatter),

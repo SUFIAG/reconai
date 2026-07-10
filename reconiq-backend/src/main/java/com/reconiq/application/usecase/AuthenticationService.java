@@ -96,18 +96,45 @@ public class AuthenticationService {
             throw new BadRequestException("Email already registered");
         }
 
-        // Find organization
-        Organization organization = organizationRepository.findByCode(request.organizationCode())
-                .orElseThrow(() -> new BadRequestException("Invalid organization code"));
+        // Organization code is required
+        String orgCode = request.organizationCode();
+        if (orgCode == null || orgCode.trim().isEmpty()) {
+            throw new BadRequestException("Organization code is required");
+        }
+
+        final String finalOrgCode = orgCode.toUpperCase().trim();
+
+        // Find existing organization OR create new one (multi-tenant dynamic provisioning)
+        Organization organization = organizationRepository.findByCode(finalOrgCode)
+                .orElseGet(() -> {
+                    // Auto-create new organization - first user of this org code
+                    log.info("Creating new organization with code: {}", finalOrgCode);
+
+                    // Extract organization name from code or use code as name
+                    String orgName = formatOrganizationName(finalOrgCode);
+
+                    Organization newOrg = Organization.create(
+                            orgName,
+                            finalOrgCode,
+                            "General", // default industry
+                            "XX", // default country (XX = unknown/international ISO code)
+                            "UTC", // default timezone
+                            request.email(), // first user's email as contact
+                            100 // default max users
+                    );
+
+                    return organizationRepository.save(newOrg);
+                });
 
         // Check if organization is active
         if (!organization.getIsActive()) {
-            throw new BadRequestException("Organization is not active");
+            throw new BadRequestException("Organization '" + finalOrgCode + "' is not active. Contact administrator.");
         }
 
         // Check if organization can add more users
         if (!organization.canAddMoreUsers()) {
-            throw new BadRequestException("Organization has reached maximum user limit");
+            throw new BadRequestException("Organization '" + orgCode + "' has reached maximum user limit ("
+                    + organization.getMaxUsers() + " users). Contact administrator.");
         }
 
         // Hash password
@@ -129,6 +156,8 @@ public class AuthenticationService {
         // Increment organization user count
         Organization updatedOrg = organization.incrementUserCount();
         organizationRepository.save(updatedOrg);
+
+        log.info("User registered successfully: {} in organization: {}", user.getEmail(), organization.getName());
 
         // Generate tokens
         String accessToken = jwtTokenProvider.generateToken(
@@ -216,6 +245,37 @@ public class AuthenticationService {
     public void logout(String userId) {
         log.info("User logged out: {}", userId);
         // TODO: Implement token blacklisting with Redis
+    }
+
+    /**
+     * Helper method to format organization name from code
+     * Converts: "ABC-BANK" -> "ABC Bank"
+     * Converts: "ENTERPRISE_CORP" -> "Enterprise Corp"
+     * Converts: "RECONIQ" -> "Reconiq"
+     */
+    private String formatOrganizationName(String code) {
+        if (code == null || code.isEmpty()) {
+            return "Unknown Organization";
+        }
+
+        // Replace underscores and hyphens with spaces
+        String formatted = code.replace("_", " ").replace("-", " ");
+
+        // Capitalize first letter of each word, lowercase the rest
+        String[] words = formatted.split("\\s+");
+        StringBuilder result = new StringBuilder();
+
+        for (String word : words) {
+            if (!word.isEmpty()) {
+                if (result.length() > 0) {
+                    result.append(" ");
+                }
+                result.append(word.charAt(0))
+                      .append(word.substring(1).toLowerCase());
+            }
+        }
+
+        return result.toString();
     }
 }
 

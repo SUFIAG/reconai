@@ -57,6 +57,12 @@ public interface TransactionRepositoryPort {
     Optional<TransactionRecord> findById(TransactionId id);
 
     /**
+     * Find all transactions with PAGINATION
+     * Returns all transactions regardless of status
+     */
+    Page<TransactionRecord> findAll(Pageable pageable);
+
+    /**
      * Find by idempotency key (for retry detection)
      * CRITICAL: Indexed for fast lookups
      */
