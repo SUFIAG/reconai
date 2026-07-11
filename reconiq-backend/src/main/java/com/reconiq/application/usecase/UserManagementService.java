@@ -162,11 +162,28 @@ public class UserManagementService {
                 user.getUpdatedAt(),
                 user.getLastLoginAt(),
                 user.getFailedLoginAttempts(),
-                user.getLockedUntil()
+                user.getLockedUntil(),
+                user.getProfilePictureUrl()
         );
 
         userRepository.save(updatedUser);
         log.info("Password changed successfully for user: {}", userId);
+    }
+
+    /**
+     * Update profile picture
+     */
+    @Transactional
+    public UserDTO updateProfilePicture(String userId, String profilePictureUrl) {
+        log.info("Updating profile picture for user: {}", userId);
+
+        User user = userRepository.findById(UserId.of(userId))
+                .orElseThrow(() -> new NotFoundException("User not found"));
+
+        User updatedUser = user.updateProfilePicture(profilePictureUrl);
+        updatedUser = userRepository.save(updatedUser);
+
+        return mapper.toDTO(updatedUser);
     }
 
     /**

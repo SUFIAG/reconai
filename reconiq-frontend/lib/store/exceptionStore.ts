@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { exceptionsApi } from '@/lib/api/exceptions';
 
 interface ExceptionStore {
   exceptionCount: number;
@@ -11,16 +12,9 @@ export const useExceptionStore = create<ExceptionStore>((set) => ({
 
   fetchExceptionCount: async () => {
     try {
-      const response = await fetch('/api/v1/exceptions/statistics', {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-        },
-      });
-      if (response.ok) {
-        const data = await response.json();
-        // Use 'open' count to show only unresolved exceptions
-        set({ exceptionCount: data.open || 0 });
-      }
+      const data = await exceptionsApi.getStatistics();
+      // Use 'open' count to show only unresolved exceptions
+      set({ exceptionCount: data.open || 0 });
     } catch (error) {
       console.error('Failed to fetch exception count:', error);
     }

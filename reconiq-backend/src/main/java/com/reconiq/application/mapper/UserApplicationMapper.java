@@ -15,10 +15,26 @@ import java.util.List;
 @Mapper(componentModel = "spring")
 public interface UserApplicationMapper {
 
-    @Mapping(target = "id", expression = "java(user.getId().getValue())")
-    @Mapping(target = "organizationId", expression = "java(user.getOrganizationId().getValue())")
-    @Mapping(target = "fullName", expression = "java(user.getFullName())")
-    UserDTO toDTO(User user);
+    default UserDTO toDTO(User user) {
+        if (user == null) {
+            return null;
+        }
+
+        return UserDTO.builder()
+                .id(user.getId().getValue())
+                .organizationId(user.getOrganizationId().getValue())
+                .email(user.getEmail())
+                .firstName(user.getFirstName())
+                .lastName(user.getLastName())
+                .fullName(user.getFullName())
+                .role(user.getRole())
+                .status(user.getStatus())
+                .createdAt(user.getCreatedAt())
+                .lastLoginAt(user.getLastLoginAt())
+                .profilePictureUrl(user.getProfilePictureUrl())
+                .twoFactorEnabled(user.getTwoFactorEnabled())
+                .build();
+    }
 
     default List<UserDTO> toDTOList(List<User> users) {
         if (users == null) {

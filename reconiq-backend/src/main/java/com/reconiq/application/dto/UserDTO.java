@@ -20,6 +20,8 @@ public record UserDTO(
         UserRole role,
         UserStatus status,
         LocalDateTime createdAt,
-        LocalDateTime lastLoginAt
+        LocalDateTime lastLoginAt,
+        String profilePictureUrl,
+        Boolean twoFactorEnabled
 ) {}
 

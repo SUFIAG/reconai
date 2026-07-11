@@ -33,6 +33,7 @@ public interface UserPersistenceMapper {
                 .lastLoginAt(domain.getLastLoginAt())
                 .failedLoginAttempts(domain.getFailedLoginAttempts())
                 .lockedUntil(domain.getLockedUntil())
+                .profilePictureUrl(domain.getProfilePictureUrl())
                 .build();
     }
 
@@ -54,7 +55,8 @@ public interface UserPersistenceMapper {
                 entity.getUpdatedAt(),
                 entity.getLastLoginAt(),
                 entity.getFailedLoginAttempts(),
-                entity.getLockedUntil()
+                entity.getLockedUntil(),
+                entity.getProfilePictureUrl()
         );
     }
 
@@ -73,6 +75,10 @@ public interface UserPersistenceMapper {
         entity.setLastLoginAt(domain.getLastLoginAt());
         entity.setFailedLoginAttempts(domain.getFailedLoginAttempts());
         entity.setLockedUntil(domain.getLockedUntil());
+        entity.setProfilePictureUrl(domain.getProfilePictureUrl());
+        entity.setTwoFactorEnabled(domain.getTwoFactorEnabled());
+        entity.setTwoFactorSecret(domain.getTwoFactorSecret());
+        entity.setTwoFactorBackupCodes(domain.getTwoFactorBackupCodes());
     }
 
     default List<User> toDomainList(List<UserEntity> entities) {

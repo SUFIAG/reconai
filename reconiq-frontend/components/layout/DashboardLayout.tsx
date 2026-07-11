@@ -21,7 +21,6 @@ import {
   LogOut,
   Menu,
   X,
-  ChevronDown,
   Bell,
   Check,
   Trash2,
@@ -43,7 +42,6 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { notifications, unreadCount, fetchNotifications, markAsRead, markAllAsRead, deleteNotification } = useNotificationStore();
   const { exceptionCount, fetchExceptionCount } = useExceptionStore();
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
   const notificationRef = useRef<HTMLDivElement>(null);
 
@@ -251,43 +249,39 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         {/* User Profile */}
         <div className="border-t border-gray-800 p-4">
           {sidebarOpen ? (
-            <div className="relative">
-              <button
-                onClick={() => setUserMenuOpen(!userMenuOpen)}
-                className="flex items-center gap-3 w-full px-3 py-2 rounded-lg hover:bg-gray-800 transition-colors"
-              >
+            <div className="flex items-center gap-3 px-3 py-2">
+              {user?.profilePictureUrl ? (
+                <img
+                  src={user.profilePictureUrl}
+                  alt="Profile"
+                  className="w-10 h-10 rounded-full object-cover border-2 border-gray-700"
+                />
+              ) : (
                 <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center font-semibold">
                   {user?.firstName?.[0]}{user?.lastName?.[0]}
                 </div>
-                <div className="flex-1 text-left">
-                  <p className="text-sm font-medium">
-                    {user?.firstName} {user?.lastName}
-                  </p>
-                  <p className="text-xs text-gray-400">{user?.role || 'User'}</p>
-                </div>
-                <ChevronDown className="w-4 h-4 text-gray-400" />
-              </button>
-
-              {userMenuOpen && (
-                <div className="absolute bottom-full left-0 right-0 mb-2 bg-gray-800 rounded-lg shadow-lg overflow-hidden">
-                  <button
-                    onClick={handleLogout}
-                    className="w-full text-left px-4 py-3 hover:bg-gray-700 transition-colors flex items-center gap-2 text-red-400"
-                  >
-                    <LogOut className="w-4 h-4" />
-                    <span className="text-sm">Logout</span>
-                  </button>
+              )}
+              <div className="flex-1">
+                <p className="text-sm font-medium">
+                  {user?.firstName} {user?.lastName}
+                </p>
+                <p className="text-xs text-gray-400">{user?.role || 'User'}</p>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-center">
+              {user?.profilePictureUrl ? (
+                <img
+                  src={user.profilePictureUrl}
+                  alt="Profile"
+                  className="w-10 h-10 rounded-full object-cover border-2 border-gray-700"
+                />
+              ) : (
+                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center font-semibold">
+                  {user?.firstName?.[0]}{user?.lastName?.[0]}
                 </div>
               )}
             </div>
-          ) : (
-            <button
-              onClick={handleLogout}
-              className="w-full flex items-center justify-center p-3 rounded-lg hover:bg-gray-800 transition-colors text-red-400"
-              title="Logout"
-            >
-              <LogOut className="w-5 h-5" />
-            </button>
           )}
         </div>
       </aside>
@@ -415,9 +409,24 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                   </p>
                   <p className="text-xs text-gray-500 dark:text-gray-400">{user?.email}</p>
                 </div>
-                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center font-semibold text-white">
-                  {user?.firstName?.[0]}{user?.lastName?.[0]}
-                </div>
+                {user?.profilePictureUrl ? (
+                  <img
+                    src={user.profilePictureUrl}
+                    alt="Profile"
+                    className="w-10 h-10 rounded-full object-cover border-2 border-gray-200 dark:border-gray-700"
+                  />
+                ) : (
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center font-semibold text-white">
+                    {user?.firstName?.[0]}{user?.lastName?.[0]}
+                  </div>
+                )}
+                <button
+                  onClick={handleLogout}
+                  className="p-2 text-gray-600 dark:text-gray-300 hover:text-red-600 dark:hover:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+                  title="Logout"
+                >
+                  <LogOut className="w-5 h-5" />
+                </button>
               </div>
             </div>
           </div>

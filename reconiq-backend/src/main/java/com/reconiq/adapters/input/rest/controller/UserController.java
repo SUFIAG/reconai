@@ -114,6 +114,20 @@ public class UserController {
         return ResponseEntity.noContent().build();
     }
 
+    @PutMapping("/{userId}/profile-picture")
+    @Operation(summary = "Update profile picture", description = "Update user profile picture URL")
+    public ResponseEntity<UserDTO> updateProfilePicture(
+            @PathVariable String userId,
+            @RequestBody Map<String, String> request
+    ) {
+        log.info("Update profile picture request for user: {}", userId);
+        UserDTO user = userManagementService.updateProfilePicture(
+                userId,
+                request.get("profilePictureUrl")
+        );
+        return ResponseEntity.ok(user);
+    }
+
     @DeleteMapping("/{userId}")
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Delete user", description = "Delete user account (Admin only)")

@@ -14,12 +14,17 @@ interface User {
   role: string;
   organizationId: string;
   organizationName: string;
+  profilePictureUrl?: string;
+  twoFactorEnabled?: boolean;
 }
 
 interface AuthState {
   user: User | null;
+  token: string | null;
   isAuthenticated: boolean;
   setUser: (user: User | null) => void;
+  setToken: (token: string | null) => void;
+  updateProfilePicture: (profilePictureUrl: string) => void;
   logout: () => void;
 }
 
@@ -27,12 +32,21 @@ export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
       user: null,
+      token: null,
       isAuthenticated: false,
       setUser: (user) =>
         set({
           user,
           isAuthenticated: !!user,
         }),
+      setToken: (token) =>
+        set({
+          token,
+        }),
+      updateProfilePicture: (profilePictureUrl) =>
+        set((state) => ({
+          user: state.user ? { ...state.user, profilePictureUrl } : null,
+        })),
       logout: () => {
         // Clear token from localStorage
         if (typeof window !== 'undefined') {
@@ -40,6 +54,7 @@ export const useAuthStore = create<AuthState>()(
         }
         set({
           user: null,
+          token: null,
           isAuthenticated: false,
         });
       },

@@ -29,6 +29,10 @@ public class User {
     private final LocalDateTime lastLoginAt;
     private final Integer failedLoginAttempts;
     private final LocalDateTime lockedUntil;
+    private final String profilePictureUrl;
+    private final Boolean twoFactorEnabled;
+    private final String twoFactorSecret;
+    private final String twoFactorBackupCodes;
 
     /**
      * Factory method to create a new user
@@ -58,6 +62,7 @@ public class User {
                 .createdAt(LocalDateTime.now())
                 .updatedAt(LocalDateTime.now())
                 .failedLoginAttempts(0)
+                .profilePictureUrl(null)
                 .build();
     }
 
@@ -77,7 +82,8 @@ public class User {
             LocalDateTime updatedAt,
             LocalDateTime lastLoginAt,
             Integer failedLoginAttempts,
-            LocalDateTime lockedUntil
+            LocalDateTime lockedUntil,
+            String profilePictureUrl
     ) {
         return User.builder()
                 .id(id)
@@ -93,6 +99,7 @@ public class User {
                 .lastLoginAt(lastLoginAt)
                 .failedLoginAttempts(failedLoginAttempts != null ? failedLoginAttempts : 0)
                 .lockedUntil(lockedUntil)
+                .profilePictureUrl(profilePictureUrl)
                 .build();
     }
 
@@ -114,6 +121,10 @@ public class User {
                 .lastLoginAt(LocalDateTime.now())
                 .failedLoginAttempts(0)
                 .lockedUntil(null)
+                .profilePictureUrl(this.profilePictureUrl)
+                .twoFactorEnabled(this.twoFactorEnabled)
+                .twoFactorSecret(this.twoFactorSecret)
+                .twoFactorBackupCodes(this.twoFactorBackupCodes)
                 .build();
     }
 
@@ -145,6 +156,10 @@ public class User {
                 .lastLoginAt(this.lastLoginAt)
                 .failedLoginAttempts(attempts)
                 .lockedUntil(lockedUntil)
+                .profilePictureUrl(this.profilePictureUrl)
+                .twoFactorEnabled(this.twoFactorEnabled)
+                .twoFactorSecret(this.twoFactorSecret)
+                .twoFactorBackupCodes(this.twoFactorBackupCodes)
                 .build();
     }
 
@@ -169,6 +184,85 @@ public class User {
                 .lastLoginAt(this.lastLoginAt)
                 .failedLoginAttempts(this.failedLoginAttempts)
                 .lockedUntil(this.lockedUntil)
+                .profilePictureUrl(this.profilePictureUrl)
+                .twoFactorEnabled(this.twoFactorEnabled)
+                .twoFactorSecret(this.twoFactorSecret)
+                .twoFactorBackupCodes(this.twoFactorBackupCodes)
+                .build();
+    }
+
+    /**
+     * Update profile picture
+     */
+    public User updateProfilePicture(String profilePictureUrl) {
+        return User.builder()
+                .id(this.id)
+                .organizationId(this.organizationId)
+                .email(this.email)
+                .passwordHash(this.passwordHash)
+                .firstName(this.firstName)
+                .lastName(this.lastName)
+                .role(this.role)
+                .status(this.status)
+                .createdAt(this.createdAt)
+                .updatedAt(LocalDateTime.now())
+                .lastLoginAt(this.lastLoginAt)
+                .failedLoginAttempts(this.failedLoginAttempts)
+                .lockedUntil(this.lockedUntil)
+                .profilePictureUrl(profilePictureUrl)
+                .twoFactorEnabled(this.twoFactorEnabled)
+                .twoFactorSecret(this.twoFactorSecret)
+                .twoFactorBackupCodes(this.twoFactorBackupCodes)
+                .build();
+    }
+
+    /**
+     * Enable 2FA
+     */
+    public User enableTwoFactor(String secret, String backupCodes) {
+        return User.builder()
+                .id(this.id)
+                .organizationId(this.organizationId)
+                .email(this.email)
+                .passwordHash(this.passwordHash)
+                .firstName(this.firstName)
+                .lastName(this.lastName)
+                .role(this.role)
+                .status(this.status)
+                .createdAt(this.createdAt)
+                .updatedAt(LocalDateTime.now())
+                .lastLoginAt(this.lastLoginAt)
+                .failedLoginAttempts(this.failedLoginAttempts)
+                .lockedUntil(this.lockedUntil)
+                .profilePictureUrl(this.profilePictureUrl)
+                .twoFactorEnabled(true)
+                .twoFactorSecret(secret)
+                .twoFactorBackupCodes(backupCodes)
+                .build();
+    }
+
+    /**
+     * Disable 2FA
+     */
+    public User disableTwoFactor() {
+        return User.builder()
+                .id(this.id)
+                .organizationId(this.organizationId)
+                .email(this.email)
+                .passwordHash(this.passwordHash)
+                .firstName(this.firstName)
+                .lastName(this.lastName)
+                .role(this.role)
+                .status(this.status)
+                .createdAt(this.createdAt)
+                .updatedAt(LocalDateTime.now())
+                .lastLoginAt(this.lastLoginAt)
+                .failedLoginAttempts(this.failedLoginAttempts)
+                .lockedUntil(this.lockedUntil)
+                .profilePictureUrl(this.profilePictureUrl)
+                .twoFactorEnabled(false)
+                .twoFactorSecret(null)
+                .twoFactorBackupCodes(null)
                 .build();
     }
 
@@ -194,6 +288,10 @@ public class User {
                 .lastLoginAt(this.lastLoginAt)
                 .failedLoginAttempts(this.failedLoginAttempts)
                 .lockedUntil(this.lockedUntil)
+                .profilePictureUrl(this.profilePictureUrl)
+                .twoFactorEnabled(this.twoFactorEnabled)
+                .twoFactorSecret(this.twoFactorSecret)
+                .twoFactorBackupCodes(this.twoFactorBackupCodes)
                 .build();
     }
 
@@ -215,6 +313,10 @@ public class User {
                 .lastLoginAt(this.lastLoginAt)
                 .failedLoginAttempts(0)
                 .lockedUntil(null)
+                .profilePictureUrl(this.profilePictureUrl)
+                .twoFactorEnabled(this.twoFactorEnabled)
+                .twoFactorSecret(this.twoFactorSecret)
+                .twoFactorBackupCodes(this.twoFactorBackupCodes)
                 .build();
     }
 
@@ -236,6 +338,10 @@ public class User {
                 .lastLoginAt(this.lastLoginAt)
                 .failedLoginAttempts(this.failedLoginAttempts)
                 .lockedUntil(this.lockedUntil)
+                .profilePictureUrl(this.profilePictureUrl)
+                .twoFactorEnabled(this.twoFactorEnabled)
+                .twoFactorSecret(this.twoFactorSecret)
+                .twoFactorBackupCodes(this.twoFactorBackupCodes)
                 .build();
     }
 

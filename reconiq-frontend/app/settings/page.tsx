@@ -5,6 +5,10 @@ import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { ToastContainer, type ToastType } from '@/components/ui/Toast';
+import { ProfilePictureUpload } from '@/components/ui/ProfilePictureUpload';
+import { useAuthStore } from '@/lib/store/authStore';
+import { twoFactorApi, type TwoFactorSetup } from '@/lib/api/twoFactorApi';
+import { emailConfigApi, type EmailConfiguration } from '@/lib/api/emailConfigApi';
 import {
   Settings as SettingsIcon,
   Save,
@@ -13,13 +17,14 @@ import {
   Shield,
   Database,
   Mail,
-  Clock,
-  DollarSign,
   FileText,
   AlertTriangle,
   Sun,
   Moon,
-  Monitor
+  Monitor,
+  User,
+  QrCode,
+  Key
 } from 'lucide-react';
 
 interface ToastMessage {
@@ -30,9 +35,11 @@ interface ToastMessage {
 
 export default function SettingsPage() {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-  const [activeTab, setActiveTab] = useState('general');
+  const [activeTab, setActiveTab] = useState('profile');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const { token, user } = useAuthStore();
 
   // Appearance Settings
   const [theme, setTheme] = useState<'light' | 'dark' | 'system'>('system');
@@ -57,6 +64,11 @@ export default function SettingsPage() {
   const [twoFactorAuth, setTwoFactorAuth] = useState(false);
   const [passwordExpiry, setPasswordExpiry] = useState('90');
 
+  // 2FA Setup State
+  const [twoFactorSetup, setTwoFactorSetup] = useState<TwoFactorSetup | null>(null);
+  const [twoFactorCode, setTwoFactorCode] = useState('');
+  const [showBackupCodes, setShowBackupCodes] = useState(false);
+
   // Reconciliation Settings
   const [autoMatchThreshold, setAutoMatchThreshold] = useState('95');
   const [exceptionThreshold, setExceptionThreshold] = useState('10');
@@ -66,6 +78,7 @@ export default function SettingsPage() {
   const [smtpHost, setSmtpHost] = useState('');
   const [smtpPort, setSmtpPort] = useState('587');
   const [smtpUser, setSmtpUser] = useState('');
+  const [smtpPassword, setSmtpPassword] = useState('');
   const [senderEmail, setSenderEmail] = useState('');
   const [senderName, setSenderName] = useState('ReconIQ');
 
@@ -81,6 +94,7 @@ export default function SettingsPage() {
   // Load settings on mount
   useEffect(() => {
     loadSettings();
+    loadEmailConfiguration();
   }, []);
 
   const loadSettings = () => {
@@ -108,20 +122,13 @@ export default function SettingsPage() {
 
     // Load security settings
     setSessionTimeout(localStorage.getItem('sessionTimeout') || '30');
-    setTwoFactorAuth(localStorage.getItem('twoFactorAuth') === 'true');
+    setTwoFactorAuth(user?.twoFactorEnabled || false);
     setPasswordExpiry(localStorage.getItem('passwordExpiry') || '90');
 
     // Load reconciliation settings
     setAutoMatchThreshold(localStorage.getItem('autoMatchThreshold') || '95');
     setExceptionThreshold(localStorage.getItem('exceptionThreshold') || '10');
     setDefaultTolerance(localStorage.getItem('defaultTolerance') || '0.50');
-
-    // Load email settings
-    setSmtpHost(localStorage.getItem('smtpHost') || '');
-    setSmtpPort(localStorage.getItem('smtpPort') || '587');
-    setSmtpUser(localStorage.getItem('smtpUser') || '');
-    setSenderEmail(localStorage.getItem('senderEmail') || '');
-    setSenderName(localStorage.getItem('senderName') || 'ReconIQ');
   };
 
   const applyTheme = (selectedTheme: 'light' | 'dark' | 'system') => {
@@ -149,6 +156,127 @@ export default function SettingsPage() {
   const handleThemeChange = (newTheme: 'light' | 'dark' | 'system') => {
     setTheme(newTheme);
     applyTheme(newTheme);
+  };
+
+  // Load email configuration from backend
+  const loadEmailConfiguration = async () => {
+    if (!token) return;
+
+    try {
+      const config = await emailConfigApi.getConfiguration(token);
+      setSmtpHost(config.smtpHost || '');
+      setSmtpPort(config.smtpPort?.toString() || '587');
+      setSmtpUser(config.smtpUsername || '');
+      setSenderEmail(config.senderEmail || '');
+      setSenderName(config.senderName || 'ReconIQ');
+    } catch (error) {
+      console.log('No email configuration found or error loading:', error);
+    }
+  };
+
+  // Handle 2FA setup generation
+  const handleSetup2FA = async () => {
+    if (!token) return;
+
+    try {
+      setLoading(true);
+      const setup = await twoFactorApi.setup(token);
+      setTwoFactorSetup(setup);
+      setShowBackupCodes(true);
+      showToast('✅ 2FA setup generated. Scan the QR code.', 'success');
+    } catch (error) {
+      showToast('❌ Failed to generate 2FA setup', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handle 2FA enable
+  const handleEnable2FA = async () => {
+    if (!token || !twoFactorSetup || !twoFactorCode) return;
+
+    try {
+      setLoading(true);
+      await twoFactorApi.enable(token, {
+        secret: twoFactorSetup.secret,
+        code: twoFactorCode,
+      });
+      setTwoFactorAuth(true);
+      setTwoFactorSetup(null);
+      setTwoFactorCode('');
+      showToast('✅ Two-factor authentication enabled successfully', 'success');
+    } catch (error) {
+      showToast('❌ Failed to enable 2FA. Check your code.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handle 2FA disable
+  const handleDisable2FA = async () => {
+    if (!token) return;
+
+    if (!confirm('Are you sure you want to disable two-factor authentication?')) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      await twoFactorApi.disable(token);
+      setTwoFactorAuth(false);
+      showToast('✅ Two-factor authentication disabled', 'success');
+    } catch (error) {
+      showToast('❌ Failed to disable 2FA', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Save email configuration
+  const handleSaveEmailConfig = async () => {
+    if (!token) return;
+
+    try {
+      setSaving(true);
+
+      const config: EmailConfiguration = {
+        smtpHost,
+        smtpPort: parseInt(smtpPort),
+        smtpUsername: smtpUser,
+        smtpPassword: smtpPassword || undefined,
+        senderEmail,
+        senderName,
+        useTls: true,
+        useSsl: false,
+      };
+
+      await emailConfigApi.saveConfiguration(token, config);
+      showToast('✅ Email configuration saved successfully', 'success');
+    } catch (error) {
+      showToast('❌ Failed to save email configuration', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Test email configuration
+  const handleTestEmailConfig = async () => {
+    if (!token) return;
+
+    try {
+      setLoading(true);
+      const result = await emailConfigApi.testConfiguration(token);
+
+      if (result.success) {
+        showToast('✅ Email configuration test successful', 'success');
+      } else {
+        showToast('❌ Email configuration test failed', 'error');
+      }
+    } catch (error) {
+      showToast('❌ Failed to test email configuration', 'error');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleSaveSettings = async () => {
@@ -208,6 +336,7 @@ export default function SettingsPage() {
   };
 
   const tabs = [
+    { id: 'profile', label: 'Profile', icon: <User className="w-4 h-4" /> },
     { id: 'general', label: 'General', icon: <Globe className="w-4 h-4" /> },
     { id: 'appearance', label: 'Appearance', icon: <Sun className="w-4 h-4" /> },
     { id: 'notifications', label: 'Notifications', icon: <Bell className="w-4 h-4" /> },
@@ -232,7 +361,7 @@ export default function SettingsPage() {
             {/* Tabs Sidebar */}
             <Card className="lg:col-span-1 h-fit">
               <CardContent className="pt-6">
-                  <nav className="space-y-1">
+                <nav className="space-y-1">
                   {tabs.map((tab) => (
                     <button
                       key={tab.id}
@@ -253,6 +382,21 @@ export default function SettingsPage() {
 
             {/* Settings Content */}
             <div className="lg:col-span-3 space-y-6">
+              {/* Profile Settings */}
+              {activeTab === 'profile' && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <User className="w-5 h-5" />
+                      Profile Settings
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <ProfilePictureUpload />
+                  </CardContent>
+                </Card>
+              )}
+
               {/* General Settings */}
               {activeTab === 'general' && (
                 <Card>
@@ -566,20 +710,111 @@ export default function SettingsPage() {
                         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Force password change after this period</p>
                       </div>
 
-                      <div className="flex items-center justify-between p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800">
-                        <div>
-                          <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Two-Factor Authentication</h4>
-                          <p className="text-xs text-gray-500 dark:text-gray-400">Require 2FA for all user logins</p>
+                      {/* Two-Factor Authentication */}
+                      <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-6 bg-white dark:bg-gray-800">
+                        <div className="flex items-center justify-between mb-4">
+                          <div>
+                            <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+                              <Key className="w-4 h-4" />
+                              Two-Factor Authentication
+                            </h4>
+                            <p className="text-xs text-gray-500 dark:text-gray-400">Add an extra layer of security to your account</p>
+                          </div>
+                          <label className="relative inline-flex items-center cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={twoFactorAuth}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  handleSetup2FA();
+                                } else {
+                                  handleDisable2FA();
+                                }
+                              }}
+                              disabled={loading}
+                              className="sr-only peer"
+                            />
+                            <div className="w-11 h-6 bg-red-200 dark:bg-red-900/40 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-green-300 dark:peer-focus:ring-green-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-600 dark:peer-checked:bg-green-500"></div>
+                          </label>
                         </div>
-                        <label className="relative inline-flex items-center cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={twoFactorAuth}
-                            onChange={(e) => setTwoFactorAuth(e.target.checked)}
-                            className="sr-only peer"
-                          />
-                          <div className="w-11 h-6 bg-red-200 dark:bg-red-900/40 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-green-300 dark:peer-focus:ring-green-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-600 dark:peer-checked:bg-green-500"></div>
-                        </label>
+
+                        {/* 2FA Setup UI */}
+                        {twoFactorSetup && (
+                          <div className="mt-4 space-y-4 border-t border-gray-200 dark:border-gray-700 pt-4">
+                            <div className="bg-gray-50 dark:bg-gray-900 p-4 rounded-lg">
+                              <h5 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-3 flex items-center gap-2">
+                                <QrCode className="w-4 h-4" />
+                                Scan QR Code
+                              </h5>
+                              <div className="flex justify-center mb-4">
+                                <img
+                                  src={twoFactorSetup.qrCodeUrl}
+                                  alt="2FA QR Code"
+                                  className="w-48 h-48 border-4 border-white dark:border-gray-800 rounded-lg"
+                                />
+                              </div>
+                              <p className="text-xs text-gray-600 dark:text-gray-400 text-center">
+                                Scan this QR code with Google Authenticator or any compatible TOTP app
+                              </p>
+                            </div>
+
+                            {showBackupCodes && twoFactorSetup.backupCodes && (
+                              <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 p-4 rounded-lg">
+                                <h5 className="text-sm font-semibold text-yellow-900 dark:text-yellow-100 mb-2">
+                                  ⚠️ Backup Codes
+                                </h5>
+                                <p className="text-xs text-yellow-800 dark:text-yellow-200 mb-3">
+                                  Save these codes in a safe place. You can use them to access your account if you lose your device.
+                                </p>
+                                <div className="grid grid-cols-2 gap-2">
+                                  {twoFactorSetup.backupCodes.map((code, idx) => (
+                                    <code key={idx} className="bg-white dark:bg-gray-800 px-3 py-2 rounded text-sm font-mono text-gray-900 dark:text-gray-100 border border-yellow-300 dark:border-yellow-700">
+                                      {code}
+                                    </code>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            <div>
+                              <label className="block text-sm font-semibold text-gray-900 dark:text-gray-100 mb-2">
+                                Verification Code
+                              </label>
+                              <input
+                                type="text"
+                                value={twoFactorCode}
+                                onChange={(e) => setTwoFactorCode(e.target.value)}
+                                placeholder="Enter 6-digit code"
+                                maxLength={6}
+                                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700"
+                              />
+                              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                Enter the 6-digit code from your authenticator app
+                              </p>
+                            </div>
+
+                            <div className="flex gap-2">
+                              <Button
+                                onClick={handleEnable2FA}
+                                disabled={loading || !twoFactorCode || twoFactorCode.length !== 6}
+                                className="flex-1"
+                              >
+                                Verify & Enable 2FA
+                              </Button>
+                              <Button
+                                variant="outline"
+                                onClick={() => {
+                                  setTwoFactorSetup(null);
+                                  setTwoFactorCode('');
+                                  setShowBackupCodes(false);
+                                }}
+                                disabled={loading}
+                              >
+                                Cancel
+                              </Button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </CardContent>
@@ -697,6 +932,22 @@ export default function SettingsPage() {
 
                       <div>
                         <label className="block text-sm font-semibold text-gray-900 dark:text-gray-100 mb-2">
+                          SMTP Password
+                        </label>
+                        <input
+                          type="password"
+                          value={smtpPassword}
+                          onChange={(e) => setSmtpPassword(e.target.value)}
+                          placeholder="Leave blank to keep existing password"
+                          className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder-gray-400 dark:placeholder-gray-500"
+                        />
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                          Password is encrypted and stored securely
+                        </p>
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-900 dark:text-gray-100 mb-2">
                           Sender Email
                         </label>
                         <input
@@ -720,10 +971,41 @@ export default function SettingsPage() {
                         />
                       </div>
 
-                      <div className="pt-4 border-t">
-                        <Button variant="outline" className="w-full">
-                          <Mail className="w-4 h-4 mr-2" />
-                          Test Email Configuration
+                      <div className="pt-4 border-t border-gray-200 dark:border-gray-700 space-y-3">
+                        <Button
+                          onClick={handleSaveEmailConfig}
+                          disabled={saving || !smtpHost || !smtpUser || !senderEmail}
+                          className="w-full"
+                        >
+                          {saving ? (
+                            <>
+                              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                              Saving...
+                            </>
+                          ) : (
+                            <>
+                              <Save className="w-4 h-4 mr-2" />
+                              Save Email Configuration
+                            </>
+                          )}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          onClick={handleTestEmailConfig}
+                          disabled={loading || !smtpHost}
+                          className="w-full"
+                        >
+                          {loading ? (
+                            <>
+                              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-600 mr-2"></div>
+                              Testing...
+                            </>
+                          ) : (
+                            <>
+                              <Mail className="w-4 h-4 mr-2" />
+                              Test Email Configuration
+                            </>
+                          )}
                         </Button>
                       </div>
                     </div>

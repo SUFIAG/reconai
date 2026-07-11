@@ -48,6 +48,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/health", "/api/public/**").permitAll()
                         .requestMatchers("/actuator/**").permitAll()  // Monitoring
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()  // API docs
+                        .requestMatchers("/uploads/**").permitAll()  // Static file serving for profile pictures
 
                         // All other endpoints require authentication
                         .anyRequest().authenticated()
